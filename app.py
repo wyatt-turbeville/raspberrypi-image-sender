@@ -1,40 +1,57 @@
 import os, datetime, time, requests, json
+from pathlib import Path
 from picamera2 import Picamera2
 
-current_dateTime = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-picam2 = Picamera2()
+def send_data(url, body_data, file_path):
 
-target_dir = "~/raspberrypi-image-sender/"
-full_dir = os.path.expanduser(target_dir)
-file_path = os.path.join(full_dir, "values.json")
+    with open(file_path, "rb") as image_file:
+        files = {"image": image_file}
+        response = requests.post(url, data=body_data, files=files)
 
-with open(file_path, "r") as file:
-    data = json.load(file)
+    if (response.json().get("status") == "success"):
+        os.remove(file_path)
+        return True
+    
+    return False
 
-file_name = f"device{data['device_id']}_plot_{current_dateTime}.jpg"
+def main():
+    current_dateTime = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
-target_dir = "~/Pictures/"
-full_dir = os.path.expanduser(target_dir)
-file_path = os.path.join(full_dir, file_name)
+    target_dir = "~/raspberrypi-image-sender/"
+    full_dir = os.path.expanduser(target_dir)
+    file_path = os.path.join(full_dir, "values.json")
 
-config = picam2.create_still_configuration(main={"size": (3280, 2464)})
-picam2.configure(config)
+    with open(file_path, "r") as file:
+        data = json.load(file)
 
-picam2.start()
-time.sleep(2)
-picam2.capture_file(file_path)
-time.sleep(2)
-picam2.stop()
+    file_name = f"device{data['device_id']}_plot_{current_dateTime}.jpg"
 
-url = f"http://{data['target_ip']}/save_image/"
+    target_dir = "~/Pictures/"
+    full_dir = os.path.expanduser(target_dir)
+    file_path = os.path.join(full_dir, file_name)
 
-body_data = {
-    "cameraID": data['device_id']
-}
+    picam2 = Picamera2()
+    try:
+        config = picam2.create_still_configuration(main={"size": (3280, 2464)})
+        picam2.configure(config)
+        picam2.start()
+        time.sleep(2)
+        picam2.capture_file(file_path)
+        time.sleep(2)
+    finally:
+        picam2.stop()
 
-with open(file_path, "rb") as image_file:
-    files = {"image": image_file}
-    response = requests.post(url, data=body_data, files=files)
+    url = f"http://{data['target_ip']}/save_image/"
+    body_data = {"cameraID": data['device_id']}
 
-if (response.json().get("status") == "success"):
-    os.remove(file_path)
+    if not send_data(url, body_data, file_path):
+        return
+
+    stale_images = list(Path(full_dir).glob('*.jpg'))
+
+    for img in stale_images:
+        if not send_data(url, body_data, img):
+            break
+
+if __name__ == "__main__":
+    main()
