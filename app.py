@@ -24,7 +24,7 @@ def main():
     with open(file_path, "r") as file:
         data = json.load(file)
 
-    file_name = f"device{data['device_id']}_plot_{current_dateTime}.jpg"
+    file_name = f"device{data['device_id']}_plot{data['plot_id']}_{current_dateTime}.jpg"
 
     target_dir = "~/Pictures/"
     full_dir = os.path.expanduser(target_dir)
