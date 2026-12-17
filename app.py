@@ -42,7 +42,10 @@ def main():
         picam2.stop()
 
     url = f"http://{data['target_ip']}/save_image/"
-    body_data = {"cameraID": data['device_id']}
+    body_data = {
+        "cameraID": data['device_id'],
+        "plotID": data['plot_id']
+    }
 
     if not send_data(url, body_data, file_path):
         return
